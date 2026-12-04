@@ -1230,7 +1230,7 @@ footer a:hover {
                     <input type="email" name="heroEmail" placeholder="Enter your email" aria-label="Email address" required>
                     <button class="btn btn-gold" type="submit">Sign Up</button>
                 </form>
-                <div class="signup-message" id="heroSignupMessage">Thanks! Your sign-up request has been received.</div>
+                <div class="signup-message" id="heroSignupMessage" role="status" aria-live="polite"></div>
             </div>
 
             <p class="hero-note">✓ Practical Learning &nbsp;•&nbsp; ✓ Social Media Marketing &nbsp;•&nbsp; ✓ Advertising Skills</p>
@@ -1539,7 +1539,7 @@ footer a:hover {
 
                     <div class="form-group full">
                         <button class="btn btn-gold" style="width:100%;" type="submit">🚀 Submit Registration</button>
-                        <div class="form-message" id="formMessage"></div>
+                        <div class="form-message" id="formMessage" role="status" aria-live="polite"></div>
                     </div>
                 </div>
             </form>
@@ -1659,6 +1659,7 @@ footer a:hover {
                 </div>
             </div>
         </form>
+        <div class="form-message" id="freeRegistrationMessage" role="status" aria-live="polite" style="max-width: 560px; margin-left: auto; margin-right: auto;"></div>
     </div>
 </section>
 
@@ -1735,7 +1736,7 @@ footer a:hover {
             <input type="hidden" id="resourceValue" name="resource" value="ad-campaign-sales">
             <button class="btn btn-gold" type="submit" style="width:100%;margin-top:6px;">Send PDF to Email</button>
         </form>
-        <div id="resourceMessage" style="display:none;margin-top:14px;padding:12px;border-radius:8px;font-size:13px;"></div>
+        <div id="resourceMessage" role="status" aria-live="polite" style="display:none;margin-top:14px;padding:12px;border-radius:8px;font-size:13px;"></div>
     </div>
 </div>
 
@@ -1823,14 +1824,76 @@ if (classTypeSelect) {
     });
 }
 
-// Hero Sign Up Form
+async function submitApiForm(endpoint, payload) {
+    const isFormData = payload instanceof FormData;
+    let response;
+
+    try {
+        response = await fetch(endpoint, {
+            method: "POST",
+            headers: isFormData ? undefined : { "Content-Type": "application/json" },
+            body: isFormData ? payload : JSON.stringify(payload)
+        });
+    } catch (error) {
+        throw new Error("Could not reach the server. Please check your connection and try again.");
+    }
+
+    let result;
+    try {
+        result = await response.json();
+    } catch (error) {
+        throw new Error("The server returned an invalid response. Please try again later.");
+    }
+
+    if (!response.ok) {
+        throw new Error(result.message || "The request could not be completed.");
+    }
+
+    return result;
+}
+
+function showFormStatus(element, message, state) {
+    if (!element) return;
+
+    const styles = {
+        success: { background: "rgba(117, 213, 154, 0.1)", color: "#8be0aa", border: "rgba(117, 213, 154, 0.25)" },
+        error: { background: "rgba(239, 68, 68, 0.1)", color: "#fca5a5", border: "rgba(239, 68, 68, 0.25)" },
+        pending: { background: "rgba(255, 255, 255, 0.06)", color: "#e5e7eb", border: "rgba(255, 255, 255, 0.15)" }
+    };
+    const style = styles[state];
+
+    element.style.display = "block";
+    element.style.background = style.background;
+    element.style.color = style.color;
+    element.style.border = `1px solid ${style.border}`;
+    element.textContent = message;
+}
+
+function setFormSubmitting(form, isSubmitting) {
+    const button = form.querySelector('button[type="submit"]');
+    if (button) button.disabled = isSubmitting;
+}
+
+// Hero email signup
 const heroSignupForm = document.getElementById("heroSignupForm");
 const heroSignupMessage = document.getElementById("heroSignupMessage");
 if (heroSignupForm) {
-    heroSignupForm.addEventListener("submit", (e) => {
+    heroSignupForm.addEventListener("submit", async (e) => {
         e.preventDefault();
-        heroSignupMessage.style.display = "block";
-        heroSignupForm.reset();
+        const email = heroSignupForm.querySelector('[name="heroEmail"]').value.trim();
+        setFormSubmitting(heroSignupForm, true);
+        showFormStatus(heroSignupMessage, "Submitting...", "pending");
+
+        try {
+            const result = await submitApiForm("/api/lead", { email, source: "hero" });
+            showFormStatus(heroSignupMessage, result.message, "success");
+            heroSignupForm.reset();
+        } catch (error) {
+            console.error("Hero signup failed:", error);
+            showFormStatus(heroSignupMessage, error.message, "error");
+        } finally {
+            setFormSubmitting(heroSignupForm, false);
+        }
     });
 }
 
@@ -1858,6 +1921,55 @@ if (resourceModal) {
     });
 }
 
+// PDF guide request
+const resourceDownloadForm = document.getElementById("resourceDownloadForm");
+const resourceMessage = document.getElementById("resourceMessage");
+if (resourceDownloadForm) {
+    resourceDownloadForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        setFormSubmitting(resourceDownloadForm, true);
+        showFormStatus(resourceMessage, "Sending your guide...", "pending");
+
+        try {
+            const payload = Object.fromEntries(new FormData(resourceDownloadForm).entries());
+            const result = await submitApiForm("/api/send-resource", payload);
+            showFormStatus(resourceMessage, result.message, "success");
+        } catch (error) {
+            console.error("PDF guide request failed:", error);
+            showFormStatus(resourceMessage, error.message, "error");
+        } finally {
+            setFormSubmitting(resourceDownloadForm, false);
+        }
+    });
+}
+
+// Free registration
+const freeRegistrationForm = document.getElementById("freeRegistrationForm");
+const freeRegistrationMessage = document.getElementById("freeRegistrationMessage");
+if (freeRegistrationForm) {
+    freeRegistrationForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        setFormSubmitting(freeRegistrationForm, true);
+        showFormStatus(freeRegistrationMessage, "Submitting...", "pending");
+
+        try {
+            const result = await submitApiForm("/api/lead", {
+                name: document.getElementById("freeName").value.trim(),
+                phone: document.getElementById("freePhone").value.trim(),
+                email: document.getElementById("freeEmail").value.trim(),
+                source: "free"
+            });
+            showFormStatus(freeRegistrationMessage, result.message, "success");
+            freeRegistrationForm.reset();
+        } catch (error) {
+            console.error("Free registration failed:", error);
+            showFormStatus(freeRegistrationMessage, error.message, "error");
+        } finally {
+            setFormSubmitting(freeRegistrationForm, false);
+        }
+    });
+}
+
 // Main Registration Submission
 const registrationForm = document.getElementById("registrationForm");
 const formMessage = document.getElementById("formMessage");
@@ -1868,24 +1980,38 @@ if (registrationForm) {
 
         const name = document.getElementById("name").value.trim();
         const phone = document.getElementById("phone").value.trim();
-        const email = document.getElementById("email").value.trim();
+        const emailInput = document.getElementById("email");
+        const email = emailInput.value.trim();
         const course = document.getElementById("course").value;
         const mode = document.getElementById("mode").value;
+        const payment = registrationForm.querySelector('input[name="payment"]:checked');
+        const screenshotInput = document.getElementById("paymentScreenshot");
 
-        if (!name || !phone || !email || !course || !mode) {
-            formMessage.style.display = "block";
-            formMessage.style.background = "rgba(239, 68, 68, 0.1)";
-            formMessage.style.color = "#fca5a5";
-            formMessage.textContent = "Please fill in all required fields.";
+        if (!name || !phone || !email || !course || !mode || !payment || !screenshotInput.files.length) {
+            showFormStatus(formMessage, "Please complete all required fields and upload your payment screenshot.", "error");
             return;
         }
 
-        formMessage.style.display = "block";
-        formMessage.style.background = "rgba(117, 213, 154, 0.1)";
-        formMessage.style.color = "#8be0aa";
-        formMessage.textContent = "Your registration has been submitted successfully! We will contact you soon.";
-        registrationForm.reset();
-        if (paymentBoxWrap) paymentBoxWrap.style.display = "none";
+        if (!emailInput.checkValidity()) {
+            showFormStatus(formMessage, "Please enter a valid email address.", "error");
+            return;
+        }
+
+        setFormSubmitting(registrationForm, true);
+        showFormStatus(formMessage, "Submitting your registration...", "pending");
+
+        try {
+            const result = await submitApiForm("/api/register", new FormData(registrationForm));
+            showFormStatus(formMessage, result.message, "success");
+            registrationForm.reset();
+            if (paymentBoxWrap) paymentBoxWrap.style.display = "none";
+            if (paymentAmountDisplay) paymentAmountDisplay.style.display = "none";
+        } catch (error) {
+            console.error("Registration submission failed:", error);
+            showFormStatus(formMessage, error.message, "error");
+        } finally {
+            setFormSubmitting(registrationForm, false);
+        }
     });
 }
 </script>
