@@ -34,12 +34,12 @@ const upload = multer({
   }
 });
 
-app.use(express.static(__dirname));
+app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'home.html'));
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
 app.post('/api/send-resource', async (req, res) => {
@@ -55,7 +55,7 @@ app.post('/api/send-resource', async (req, res) => {
       return res.status(404).json({ message: 'The selected resource was not found.' });
     }
 
-    const pdfPath = path.join(__dirname, 'doc', selectedResource.fileName);
+    const pdfPath = path.join(__dirname, 'public', 'doc', selectedResource.fileName);
     if (!fs.existsSync(pdfPath)) {
       return res.status(404).json({ message: 'The PDF file could not be found on the server.' });
     }
@@ -181,6 +181,10 @@ app.use((error, req, res, next) => {
   return next(error);
 });
 
-app.listen(port, () => {
-  console.log(`Server running on http://localhost:${port}`);
-});
+if (require.main === module) {
+  app.listen(port, () => {
+    console.log(`Server running on http://localhost:${port}`);
+  });
+}
+
+module.exports = app;
