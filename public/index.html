@@ -432,13 +432,18 @@ nav a:hover {
     box-shadow: var(--shadow);
 }
 
-.hero-tiktok video {
+.hero-tiktok video,
+.hero-tiktok iframe {
     display: block;
     width: 100%;
     aspect-ratio: 9/16;
-    object-fit: cover;
     border-radius: 16px;
+    border: 0;
     background: #000;
+}
+
+.hero-tiktok video {
+    object-fit: cover;
 }
 
 .hero-tiktok-link {
@@ -1233,11 +1238,13 @@ footer a:hover {
 
         <div class="hero-visual">
             <div class="hero-tiktok">
-                <video controls autoplay muted loop playsinline preload="metadata" title="Eagle Training Center video">
-                    <source src="images/eagle.mp4" type="video/mp4">
-                    Your browser does not support local video playback.
-                </video>
-                <a class="hero-tiktok-link" href="images/eagle.mp4" download>Download video ↗</a>
+                <iframe
+                    src="https://www.youtube-nocookie.com/embed/XNmo1wild6I?autoplay=1&amp;mute=1&amp;controls=0&amp;loop=1&amp;playlist=XNmo1wild6I&amp;playsinline=1&amp;rel=0"
+                    title="Eagle Training Center video"
+                    allow="autoplay; encrypted-media; picture-in-picture; web-share"
+                    referrerpolicy="strict-origin-when-cross-origin">
+                </iframe>
+                <a class="hero-tiktok-link" href="https://www.youtube.com/shorts/XNmo1wild6I" target="_blank" rel="noopener noreferrer">Watch on YouTube ↗</a>
             </div>
         </div>
     </div>
